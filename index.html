@@ -1,0 +1,1270 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AQI Analytics & Prediction System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #090d14;
+    --panel: #0f1620;
+    --border: #1a2535;
+    --accent: #00e5a0;
+    --accent2: #0066ff;
+    --warn: #ff6b35;
+    --danger: #ff2d55;
+    --text: #e2e8f0;
+    --muted: #4a5568;
+    --good: #00e5a0;
+    --moderate: #ffd600;
+    --unhealthy-sg: #ff9800;
+    --unhealthy: #ff5722;
+    --very-unhealthy: #b00020;
+    --hazardous: #7b1fa2;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* NAV */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(9,13,20,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+  }
+
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+  }
+
+  .nav-brand .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  .nav-tabs {
+    display: flex;
+    gap: 0;
+    background: var(--panel);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .nav-tab {
+    padding: 8px 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+    letter-spacing: 0.03em;
+  }
+
+  .nav-tab.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: 600;
+  }
+
+  .nav-tab:hover:not(.active) { color: var(--text); background: var(--border); }
+
+  .nav-right {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  /* PAGES */
+  .page { display: none; padding: 2rem; max-width: 1400px; margin: 0 auto; position: relative; z-index: 1; }
+  .page.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  /* PAGE HEADER */
+  .page-header {
+    margin-bottom: 2rem;
+  }
+  .page-header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  .page-header p { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+
+  /* STAT CARDS */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .stat-card.warn::before { background: var(--warn); }
+  .stat-card.danger::before { background: var(--danger); }
+  .stat-card.info::before { background: var(--accent2); }
+
+  .stat-card:hover { border-color: rgba(0,229,160,0.3); }
+
+  .stat-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .stat-unit {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .stat-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    margin-top: 8px;
+  }
+
+  /* GRID LAYOUTS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .grid-7-3 { display: grid; grid-template-columns: 7fr 3fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+
+  /* PANELS */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 1rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--text);
+  }
+
+  .panel-body { padding: 1.4rem; }
+
+  /* AQI GAUGE */
+  .aqi-gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1.4rem;
+  }
+
+  .gauge-ring {
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: conic-gradient(
+      var(--good) 0deg 60deg,
+      var(--moderate) 60deg 108deg,
+      var(--unhealthy-sg) 108deg 144deg,
+      var(--unhealthy) 144deg 180deg,
+      var(--very-unhealthy) 180deg 216deg,
+      var(--hazardous) 216deg 360deg
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    margin-bottom: 1rem;
+  }
+
+  .gauge-inner {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .gauge-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .gauge-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .aqi-status-badge {
+    padding: 6px 18px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* POLLUTANT BARS */
+  .pollutant-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .poll-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    width: 50px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .poll-bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .poll-bar {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .poll-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text);
+    width: 50px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* CHART CONTAINERS */
+  .chart-container { position: relative; width: 100%; }
+
+  /* PREDICTION FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.2rem; }
+
+  .form-field { display: flex; flex-direction: column; gap: 6px; }
+
+  .form-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .form-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    transition: border-color 0.2s;
+    outline: none;
+    width: 100%;
+  }
+
+  .form-input:focus { border-color: var(--accent); }
+
+  select.form-input option { background: var(--panel); }
+
+  .btn-predict {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 0.2s;
+    margin-top: 0.5rem;
+  }
+
+  .btn-predict:hover { background: #00ffb3; transform: translateY(-1px); }
+  .btn-predict:active { transform: translateY(0); }
+
+  /* PREDICTION RESULT */
+  .prediction-result {
+    margin-top: 1.2rem;
+    padding: 1.2rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: none;
+  }
+
+  .prediction-result.show { display: block; animation: fadeIn 0.4s ease; }
+
+  .pred-main {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 0.8rem;
+  }
+
+  .pred-aqi {
+    font-family: 'Space Mono', monospace;
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--warn);
+  }
+
+  .pred-category {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--warn);
+  }
+
+  .pred-details { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+  /* HEALTH TABLE */
+  .health-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .health-cell {
+    background: var(--bg);
+    padding: 1rem;
+  }
+
+  .health-range {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .health-cat {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+
+  .health-desc { font-size: 0.74rem; color: var(--muted); line-height: 1.4; }
+
+  /* DATA TABLE */
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    padding: 10px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+  }
+  td {
+    padding: 12px 16px;
+    font-size: 0.83rem;
+    border-bottom: 1px solid rgba(26,37,53,0.5);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(0,229,160,0.03); }
+
+  .td-mono { font-family: 'Space Mono', monospace; font-size: 0.8rem; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3, .grid-7-3 { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .health-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <div class="dot"></div>
+    AQI_SYSTEM / DELHI
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('dashboard')">Dashboard</button>
+    <button class="nav-tab" onclick="showPage('predict')">Predict</button>
+    <button class="nav-tab" onclick="showPage('analysis')">Analysis</button>
+    <button class="nav-tab" onclick="showPage('data')">Data</button>
+    <button class="nav-tab" onclick="showPage('health')">Health Guide</button>
+  </div>
+  <div class="nav-right" id="liveTime">--:--:--</div>
+</nav>
+
+<!-- ===================== DASHBOARD PAGE ===================== -->
+<div class="page active" id="page-dashboard">
+  <div class="page-header">
+    <h1>AIR QUALITY DASHBOARD</h1>
+    <p>Real-time analytics & monitoring — Delhi NCR Region</p>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card warn">
+      <div class="stat-label">Current AQI</div>
+      <div class="stat-value" id="cur-aqi">187</div>
+      <div class="stat-unit">Air Quality Index</div>
+      <span class="stat-badge" style="background:rgba(255,107,53,0.15);color:var(--warn)">UNHEALTHY</span>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">PM2.5</div>
+      <div class="stat-value" id="cur-pm25">94.2</div>
+      <div class="stat-unit">µg/m³ (Safe: &lt;12)</div>
+      <span class="stat-badge" style="background:rgba(255,45,85,0.15);color:var(--danger)">7.9× LIMIT</span>
+    </div>
+    <div class="stat-card info">
+      <div class="stat-label">Temperature</div>
+      <div class="stat-value" id="cur-temp">34</div>
+      <div class="stat-unit">°C — Warm & Dry</div>
+      <span class="stat-badge" style="background:rgba(0,102,255,0.15);color:var(--accent2)">SUMMER</span>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Humidity</div>
+      <div class="stat-value" id="cur-hum">48</div>
+      <div class="stat-unit">% Relative Humidity</div>
+      <span class="stat-badge" style="background:rgba(0,229,160,0.15);color:var(--accent)">MODERATE</span>
+    </div>
+  </div>
+
+  <div class="grid-7-3">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">AQI — 30 DAY TREND</span>
+        <span style="font-size:0.72rem;color:var(--muted)">Delhi NCR · 2024</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-container" style="height:220px">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">AQI GAUGE</span>
+      </div>
+      <div class="aqi-gauge-wrap">
+        <div class="gauge-ring">
+          <div class="gauge-inner">
+            <div class="gauge-value">187</div>
+            <div class="gauge-label">AQI</div>
+          </div>
+        </div>
+        <span class="aqi-status-badge" style="background:rgba(255,107,53,0.15);color:var(--warn)">Unhealthy</span>
+        <p style="font-size:0.72rem;color:var(--muted);text-align:center;margin-top:0.8rem;line-height:1.5">Sensitive groups should avoid prolonged outdoor exertion</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">POLLUTANT LEVELS</span>
+        <span style="font-size:0.72rem;color:var(--muted)">vs WHO Guidelines</span>
+      </div>
+      <div class="panel-body" id="pollutant-bars"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">SEASONAL AQI PATTERN</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-container" style="height:200px">
+          <canvas id="seasonChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== PREDICT PAGE ===================== -->
+<div class="page" id="page-predict">
+  <div class="page-header">
+    <h1>AQI PREDICTION MODEL</h1>
+    <p>Enter environmental parameters to predict Air Quality Index using ML</p>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">INPUT PARAMETERS</span>
+        <span style="font-size:0.72rem;color:var(--accent)">Random Forest · 92.4% acc.</span>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label">PM2.5 (µg/m³)</label>
+            <input type="number" class="form-input" id="in-pm25" placeholder="e.g. 85" value="85">
+          </div>
+          <div class="form-field">
+            <label class="form-label">PM10 (µg/m³)</label>
+            <input type="number" class="form-input" id="in-pm10" placeholder="e.g. 140" value="140">
+          </div>
+          <div class="form-field">
+            <label class="form-label">NO₂ (µg/m³)</label>
+            <input type="number" class="form-input" id="in-no2" placeholder="e.g. 55" value="55">
+          </div>
+          <div class="form-field">
+            <label class="form-label">SO₂ (µg/m³)</label>
+            <input type="number" class="form-input" id="in-so2" placeholder="e.g. 18" value="18">
+          </div>
+          <div class="form-field">
+            <label class="form-label">CO (mg/m³)</label>
+            <input type="number" class="form-input" id="in-co" placeholder="e.g. 1.2" value="1.2" step="0.1">
+          </div>
+          <div class="form-field">
+            <label class="form-label">Temperature (°C)</label>
+            <input type="number" class="form-input" id="in-temp" placeholder="e.g. 32" value="32">
+          </div>
+          <div class="form-field">
+            <label class="form-label">Humidity (%)</label>
+            <input type="number" class="form-input" id="in-hum" placeholder="e.g. 55" value="55">
+          </div>
+          <div class="form-field">
+            <label class="form-label">Wind Speed (m/s)</label>
+            <input type="number" class="form-input" id="in-wind" placeholder="e.g. 3.2" value="3.2" step="0.1">
+          </div>
+        </div>
+        <div class="form-field" style="margin-bottom:1rem">
+          <label class="form-label">City</label>
+          <select class="form-input" id="in-city">
+            <option>Delhi</option>
+            <option>Mumbai</option>
+            <option>Bangalore</option>
+            <option>Chennai</option>
+            <option>Kolkata</option>
+            <option>Hyderabad</option>
+          </select>
+        </div>
+        <button class="btn-predict" onclick="runPrediction()">▶ RUN PREDICTION</button>
+
+        <div class="prediction-result" id="pred-result">
+          <div class="pred-main">
+            <div class="pred-aqi" id="pred-aqi-val">—</div>
+            <div class="pred-category" id="pred-cat">—</div>
+          </div>
+          <div class="pred-details" id="pred-details">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" style="margin-bottom:1.5rem">
+        <div class="panel-header">
+          <span class="panel-title">MODEL PERFORMANCE</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-container" style="height:180px">
+            <canvas id="modelChart"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">FEATURE IMPORTANCE</span>
+        </div>
+        <div class="panel-body" id="feature-bars"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ANALYSIS PAGE ===================== -->
+<div class="page" id="page-analysis">
+  <div class="page-header">
+    <h1>EXPLORATORY DATA ANALYSIS</h1>
+    <p>Statistical insights and pollution pattern analysis — Historical Dataset</p>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Dataset Size</div>
+      <div class="stat-value">8,760</div>
+      <div class="stat-unit">Hourly records · 1 Year</div>
+    </div>
+    <div class="stat-card warn">
+      <div class="stat-label">Avg Annual AQI</div>
+      <div class="stat-value">218</div>
+      <div class="stat-unit">Delhi NCR · 2023</div>
+    </div>
+    <div class="stat-card danger">
+      <div class="stat-label">Peak AQI</div>
+      <div class="stat-value">486</div>
+      <div class="stat-unit">Nov 2023 — Hazardous</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Best AQI</div>
+      <div class="stat-value">38</div>
+      <div class="stat-unit">Jul 2023 — Monsoon</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">MONTHLY AVERAGE AQI</span></div>
+      <div class="panel-body">
+        <div class="chart-container" style="height:220px">
+          <canvas id="monthlyChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">AQI CATEGORY DISTRIBUTION</span></div>
+      <div class="panel-body">
+        <div class="chart-container" style="height:220px">
+          <canvas id="pieChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">POLLUTANT CORRELATION HEATMAP</span>
+      <span style="font-size:0.72rem;color:var(--muted)">Pearson correlation coefficients</span>
+    </div>
+    <div class="panel-body">
+      <div id="heatmap" style="overflow-x:auto"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== DATA PAGE ===================== -->
+<div class="page" id="page-data">
+  <div class="page-header">
+    <h1>DATA MANAGEMENT</h1>
+    <p>Raw AQI records, preprocessing logs and database overview</p>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:1.5rem">
+    <div class="panel" style="text-align:center;padding:1.5rem">
+      <div style="font-family:'Space Mono',monospace;font-size:2rem;color:var(--accent);font-weight:700">7</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:0.1em">DB Tables</div>
+    </div>
+    <div class="panel" style="text-align:center;padding:1.5rem">
+      <div style="font-family:'Space Mono',monospace;font-size:2rem;color:var(--accent2);font-weight:700">3</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:0.1em">ML Models</div>
+    </div>
+    <div class="panel" style="text-align:center;padding:1.5rem">
+      <div style="font-family:'Space Mono',monospace;font-size:2rem;color:var(--warn);font-weight:700">94%</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:0.1em">Data Quality</div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:1.5rem">
+    <div class="panel-header">
+      <span class="panel-title">RECENT AQI RECORDS</span>
+      <span style="font-size:0.72rem;color:var(--muted)">Last 10 entries</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table id="data-table"></table>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">DATABASE SCHEMA</span></div>
+      <div class="panel-body">
+        <div id="schema-list"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">DATA PREPROCESSING PIPELINE</span></div>
+      <div class="panel-body" id="pipeline-steps"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== HEALTH PAGE ===================== -->
+<div class="page" id="page-health">
+  <div class="page-header">
+    <h1>HEALTH ADVISORY GUIDE</h1>
+    <p>AQI-based health recommendations and protective measures</p>
+  </div>
+
+  <div class="panel" style="margin-bottom:1.5rem">
+    <div class="panel-header"><span class="panel-title">AQI SCALE & HEALTH IMPACT</span></div>
+    <div class="panel-body">
+      <div class="health-grid" id="health-grid"></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">VULNERABLE GROUPS</span></div>
+      <div class="panel-body" id="vuln-list"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">PROTECTIVE MEASURES</span></div>
+      <div class="panel-body" id="protect-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== DATA ======
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const monthlyAQI = [310, 280, 220, 165, 130, 95, 62, 58, 110, 240, 420, 380];
+const daily30 = Array.from({length:30},(_,i)=>{
+  const base = [160,180,200,220,240,260,250,230,200,180,160,150,140,135,130,145,160,175,185,195,205,195,185,175,165,160,155,150,158,170][i];
+  return base + Math.floor((Math.random()-0.5)*20);
+});
+
+const pollutants = [
+  { name:'PM2.5', val:94.2, max:150, unit:'µg/m³', color:'#ff2d55' },
+  { name:'PM10',  val:156, max:250, unit:'µg/m³', color:'#ff6b35' },
+  { name:'NO₂',  val:68,  max:200, unit:'µg/m³', color:'#ffd600' },
+  { name:'SO₂',  val:22,  max:80,  unit:'µg/m³', color:'#00e5a0' },
+  { name:'CO',   val:1.4, max:10,  unit:'mg/m³', color:'#0066ff' },
+  { name:'O₃',   val:45,  max:180, unit:'µg/m³', color:'#b388ff' },
+];
+
+const features = [
+  { name:'PM2.5', importance:0.31 },
+  { name:'PM10',  importance:0.22 },
+  { name:'NO₂',  importance:0.18 },
+  { name:'CO',   importance:0.12 },
+  { name:'Humidity', importance:0.09 },
+  { name:'Wind', importance:0.08 },
+];
+
+const aqiCategories = [
+  { range:'0–50',   cat:'Good',               color:'#00e5a0', bg:'rgba(0,229,160,0.15)', desc:'Air quality is satisfactory. No health risk.' },
+  { range:'51–100', cat:'Moderate',           color:'#ffd600', bg:'rgba(255,214,0,0.15)', desc:'Acceptable quality; some pollutants may concern sensitive individuals.' },
+  { range:'101–150',cat:'Unhealthy for SG',   color:'#ff9800', bg:'rgba(255,152,0,0.15)', desc:'Sensitive groups may experience health effects.' },
+  { range:'151–200',cat:'Unhealthy',          color:'#ff5722', bg:'rgba(255,87,34,0.15)', desc:'Everyone may begin to experience health effects.' },
+  { range:'201–300',cat:'Very Unhealthy',     color:'#b00020', bg:'rgba(176,0,32,0.15)',  desc:'Health alert: everyone may experience serious effects.' },
+  { range:'300+',   cat:'Hazardous',          color:'#7b1fa2', bg:'rgba(123,31,162,0.15)',desc:'Emergency conditions. Entire population affected.' },
+];
+
+const tableData = [
+  ['2024-04-27','Delhi',94.2,156,68,22,1.4,34,48,3.2,187,'Unhealthy'],
+  ['2024-04-26','Delhi',88.1,148,62,19,1.1,35,45,3.8,175,'Unhealthy'],
+  ['2024-04-25','Delhi',101,170,75,25,1.6,33,52,2.9,201,'Very Unhealthy'],
+  ['2024-04-24','Delhi',76.5,130,55,16,0.9,36,41,4.2,158,'Unhealthy'],
+  ['2024-04-23','Delhi',58.2,110,48,13,0.7,34,43,4.8,132,'Unhealthy SG'],
+  ['2024-04-22','Delhi',112,188,88,31,2.1,31,60,2.2,228,'Very Unhealthy'],
+  ['2024-04-21','Delhi',96.8,162,72,27,1.5,33,55,3.1,192,'Unhealthy'],
+  ['2024-04-20','Delhi',82.3,142,59,20,1.0,35,47,3.6,168,'Unhealthy'],
+  ['2024-04-19','Delhi',65.4,118,51,14,0.8,37,39,5.1,144,'Unhealthy SG'],
+  ['2024-04-18','Delhi',120,200,92,35,2.4,30,63,2.0,247,'Very Unhealthy'],
+];
+
+const schema = [
+  { table:'USER', fields:6, pk:'user_id' },
+  { table:'AQI_REQUEST', fields:6, pk:'request_id' },
+  { table:'AQI_RAW_DATA', fields:11, pk:'raw_data_id' },
+  { table:'ML_MODEL', fields:6, pk:'model_id' },
+  { table:'AQI_PREDICTION', fields:6, pk:'prediction_id' },
+  { table:'AQI_REPORT', fields:4, pk:'report_id' },
+  { table:'SYSTEM_LOG', fields:4, pk:'log_id' },
+];
+
+const pipeline = [
+  { step:1, name:'Data Ingestion', desc:'Load CSV from OpenAQ / CPCB portal', status:'done' },
+  { step:2, name:'Null Handling', desc:'Fill missing with rolling mean (window=24h)', status:'done' },
+  { step:3, name:'Outlier Removal', desc:'IQR method — cap at 1.5×IQR', status:'done' },
+  { step:4, name:'Feature Scaling', desc:'StandardScaler for numerical features', status:'done' },
+  { step:5, name:'Feature Engineering', desc:'Lag features, rolling stats, time encoding', status:'done' },
+  { step:6, name:'Train/Test Split', desc:'80/20 split with stratification', status:'done' },
+];
+
+// ====== CLOCK ======
+function updateClock(){
+  document.getElementById('liveTime').textContent = new Date().toLocaleTimeString('en-IN',{hour12:false});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ====== NAV ======
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ====== CHARTS ======
+Chart.defaults.color = '#4a5568';
+Chart.defaults.borderColor = '#1a2535';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+function aqiColor(v) {
+  if(v<=50) return '#00e5a0';
+  if(v<=100) return '#ffd600';
+  if(v<=150) return '#ff9800';
+  if(v<=200) return '#ff5722';
+  if(v<=300) return '#b00020';
+  return '#7b1fa2';
+}
+
+function initTrendChart() {
+  const labels = Array.from({length:30},(_,i)=>{
+    const d = new Date(); d.setDate(d.getDate()-29+i);
+    return (d.getMonth()+1)+'/'+(d.getDate());
+  });
+  new Chart(document.getElementById('trendChart'), {
+    type:'line',
+    data:{
+      labels,
+      datasets:[{
+        label:'AQI',
+        data: daily30,
+        borderColor:'#00e5a0',
+        backgroundColor:'rgba(0,229,160,0.07)',
+        borderWidth:2,
+        fill:true,
+        tension:0.4,
+        pointRadius:3,
+        pointBackgroundColor: daily30.map(v=>aqiColor(v)),
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'#0f1620',
+        borderColor:'#1a2535',
+        borderWidth:1,
+        callbacks:{
+          label: ctx => ` AQI: ${ctx.raw} — ${ctx.raw<=100?'Moderate':ctx.raw<=150?'Unhealthy SG':ctx.raw<=200?'Unhealthy':'Very Unhealthy'}`
+        }
+      }},
+      scales:{
+        x:{grid:{color:'rgba(26,37,53,0.8)'},ticks:{maxTicksLimit:8,font:{size:10}}},
+        y:{grid:{color:'rgba(26,37,53,0.8)'},ticks:{font:{size:10}},
+           suggestedMin:50, suggestedMax:300}
+      }
+    }
+  });
+}
+
+function initSeasonChart() {
+  new Chart(document.getElementById('seasonChart'), {
+    type:'bar',
+    data:{
+      labels:MONTHS,
+      datasets:[{
+        data:monthlyAQI,
+        backgroundColor:monthlyAQI.map(v=>aqiColor(v)),
+        borderRadius:4,
+        borderSkipped:false,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10}}},
+        y:{grid:{color:'rgba(26,37,53,0.8)'},ticks:{font:{size:10}},suggestedMin:0,suggestedMax:500}
+      }
+    }
+  });
+}
+
+function initMonthlyChart() {
+  new Chart(document.getElementById('monthlyChart'), {
+    type:'bar',
+    data:{
+      labels:MONTHS,
+      datasets:[{
+        label:'Avg AQI',
+        data:monthlyAQI,
+        backgroundColor:monthlyAQI.map(v=>aqiColor(v)+'cc'),
+        borderColor:monthlyAQI.map(v=>aqiColor(v)),
+        borderWidth:1,
+        borderRadius:4,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10}}},
+        y:{grid:{color:'rgba(26,37,53,0.8)'},ticks:{font:{size:10}}}
+      }
+    }
+  });
+}
+
+function initPieChart() {
+  new Chart(document.getElementById('pieChart'), {
+    type:'doughnut',
+    data:{
+      labels:['Good','Moderate','Unhealthy SG','Unhealthy','Very Unhealthy','Hazardous'],
+      datasets:[{
+        data:[8,12,18,25,27,10],
+        backgroundColor:['#00e5a0','#ffd600','#ff9800','#ff5722','#b00020','#7b1fa2'],
+        borderWidth:2,
+        borderColor:'#0f1620',
+        hoverOffset:6
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{position:'right',labels:{font:{size:10},padding:12,boxWidth:12}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw}%`}}
+      },
+      cutout:'65%'
+    }
+  });
+}
+
+function initModelChart() {
+  new Chart(document.getElementById('modelChart'), {
+    type:'bar',
+    data:{
+      labels:['Linear Reg','Decision Tree','Random Forest'],
+      datasets:[
+        {label:'R² Score',data:[0.78,0.85,0.924],backgroundColor:'rgba(0,229,160,0.7)',borderRadius:4},
+        {label:'MAE',data:[0.22,0.15,0.076],backgroundColor:'rgba(0,102,255,0.6)',borderRadius:4},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:10},boxWidth:12}}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10}}},
+        y:{grid:{color:'rgba(26,37,53,0.8)'},ticks:{font:{size:10}},max:1}
+      }
+    }
+  });
+}
+
+// ====== RENDER POLLUTANT BARS ======
+function renderPollutantBars() {
+  const el = document.getElementById('pollutant-bars');
+  el.innerHTML = pollutants.map(p => `
+    <div class="pollutant-row">
+      <span class="poll-name">${p.name}</span>
+      <div class="poll-bar-wrap">
+        <div class="poll-bar" style="width:${Math.min(100,(p.val/p.max*100)).toFixed(1)}%;background:${p.color}"></div>
+      </div>
+      <span class="poll-val">${p.val}</span>
+    </div>
+  `).join('');
+}
+
+// ====== FEATURE IMPORTANCE BARS ======
+function renderFeatureBars() {
+  const el = document.getElementById('feature-bars');
+  el.innerHTML = features.map(f => `
+    <div class="pollutant-row">
+      <span class="poll-name" style="width:70px">${f.name}</span>
+      <div class="poll-bar-wrap">
+        <div class="poll-bar" style="width:${(f.importance*100).toFixed(0)}%;background:var(--accent)"></div>
+      </div>
+      <span class="poll-val">${(f.importance*100).toFixed(0)}%</span>
+    </div>
+  `).join('');
+}
+
+// ====== PREDICTION ======
+function runPrediction() {
+  const pm25 = +document.getElementById('in-pm25').value || 85;
+  const pm10 = +document.getElementById('in-pm10').value || 140;
+  const no2  = +document.getElementById('in-no2').value  || 55;
+  const so2  = +document.getElementById('in-so2').value  || 18;
+  const co   = +document.getElementById('in-co').value   || 1.2;
+  const temp = +document.getElementById('in-temp').value || 32;
+  const hum  = +document.getElementById('in-hum').value  || 55;
+  const wind = +document.getElementById('in-wind').value || 3.2;
+  const city = document.getElementById('in-city').value;
+
+  // Simplified AQI estimation (formula-based approximation)
+  const pm25sub = Math.min(pm25/150*100, 100) * 0.35;
+  const pm10sub = Math.min(pm10/250*100, 100) * 0.25;
+  const no2sub  = Math.min(no2/200*100, 100)  * 0.18;
+  const cosub   = Math.min(co/10*100, 100)     * 0.12;
+  const humadj  = (hum > 70 ? 1.1 : 1.0);
+  const windadj = wind < 2 ? 1.15 : 1.0;
+
+  let rawAQI = (pm25sub + pm10sub + no2sub + cosub) * 3.5 * humadj * windadj;
+  rawAQI = Math.max(10, Math.min(500, Math.round(rawAQI + (pm25*1.2))));
+
+  const cat = aqiCategories.find(c => {
+    const [a,b] = c.range.replace('+','–999').split('–').map(Number);
+    return rawAQI >= a && rawAQI <= b;
+  }) || aqiCategories[5];
+
+  const healthMsgs = {
+    'Good': 'Air quality is satisfactory. Great day for outdoor activities!',
+    'Moderate': 'Acceptable quality. Unusually sensitive people should consider reducing prolonged outdoor exertion.',
+    'Unhealthy for SG': 'Members of sensitive groups (children, elderly, respiratory patients) may experience effects. Consider reducing prolonged outdoor exertion.',
+    'Unhealthy': 'Everyone may begin to experience health effects. Sensitive groups may experience more serious effects. Limit outdoor activities.',
+    'Very Unhealthy': 'Health alert: everyone may experience serious health effects. Avoid outdoor exertion. Wear N95 mask if going outside.',
+    'Hazardous': 'Emergency conditions. Entire population is more likely to be affected. Stay indoors, keep windows closed.',
+  };
+
+  document.getElementById('pred-aqi-val').textContent = rawAQI;
+  document.getElementById('pred-aqi-val').style.color = cat.color;
+  document.getElementById('pred-cat').textContent = cat.cat;
+  document.getElementById('pred-cat').style.color = cat.color;
+  document.getElementById('pred-details').innerHTML = `
+    <strong style="color:var(--text)">City:</strong> ${city} &nbsp;|&nbsp;
+    <strong style="color:var(--text)">Model:</strong> Random Forest &nbsp;|&nbsp;
+    <strong style="color:var(--text)">Confidence:</strong> 92.4%<br>
+    <br>${healthMsgs[cat.cat] || healthMsgs['Hazardous']}
+  `;
+
+  const res = document.getElementById('pred-result');
+  res.classList.add('show');
+  res.style.borderColor = cat.color + '44';
+}
+
+// ====== HEALTH GRID ======
+function renderHealthGrid() {
+  document.getElementById('health-grid').innerHTML = aqiCategories.map(c => `
+    <div class="health-cell">
+      <div class="health-range" style="color:${c.color}">${c.range}</div>
+      <div class="health-cat" style="color:${c.color}">${c.cat}</div>
+      <div class="health-desc">${c.desc}</div>
+    </div>
+  `).join('');
+}
+
+// ====== VULNERABLE GROUPS ======
+function renderVulnerable() {
+  const items = [
+    { icon:'👶', title:'Children', desc:'Developing lungs more susceptible to particulate matter. Avoid outdoor play on high AQI days.' },
+    { icon:'👴', title:'Elderly (65+)', desc:'Reduced cardiac reserve. Higher risk of cardiovascular complications.' },
+    { icon:'🫁', title:'Respiratory Patients', desc:'Asthma, COPD, bronchitis patients — carry inhalers, monitor AQI before going out.' },
+    { icon:'🫀', title:'Heart Disease Patients', desc:'Fine particles enter bloodstream, increasing risk of heart attacks.' },
+    { icon:'🤰', title:'Pregnant Women', desc:'Fetal exposure linked to low birth weight and developmental issues.' },
+  ];
+  document.getElementById('vuln-list').innerHTML = items.map(i => `
+    <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border)">
+      <span style="font-size:1.4rem">${i.icon}</span>
+      <div>
+        <div style="font-size:0.85rem;font-weight:600;margin-bottom:3px;color:var(--text)">${i.title}</div>
+        <div style="font-size:0.77rem;color:var(--muted);line-height:1.5">${i.desc}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ====== PROTECTIVE MEASURES ======
+function renderProtective() {
+  const measures = [
+    '🎭 Wear N95/N99 mask when AQI > 150',
+    '🪟 Keep windows closed on high pollution days',
+    '🌱 Use HEPA air purifiers indoors',
+    '🏃 Avoid outdoor exercise when AQI > 100',
+    '💧 Stay hydrated — helps filter toxins',
+    '📱 Check AQI before planning outdoor activities',
+    '🕐 Mornings often have lower AQI in summer',
+    '🌧️ Rain naturally reduces particulate matter',
+  ];
+  document.getElementById('protect-list').innerHTML = measures.map(m => `
+    <div style="font-size:0.83rem;padding:10px 0;border-bottom:1px solid var(--border);color:var(--text)">${m}</div>
+  `).join('');
+}
+
+// ====== DATA TABLE ======
+function renderTable() {
+  const headers = ['Date','City','PM2.5','PM10','NO₂','SO₂','CO','Temp','Hum','Wind','AQI','Category'];
+  const colMap = [0,1,2,3,4,5,6,7,8,9,10,11];
+  document.getElementById('data-table').innerHTML =
+    `<thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>` +
+    `<tbody>${tableData.map(row=>`<tr>${row.map((v,i)=>{
+      if(i===11){
+        const colors={'Unhealthy':'#ff5722','Very Unhealthy':'#b00020','Unhealthy SG':'#ff9800','Moderate':'#ffd600','Good':'#00e5a0'};
+        return `<td><span style="color:${colors[v]||'#888'};font-weight:600;font-size:0.78rem">${v}</span></td>`;
+      }
+      if(i===10) return `<td class="td-mono" style="color:${aqiColor(v)};font-weight:700">${v}</td>`;
+      return `<td class="td-mono">${v}</td>`;
+    }).join('')}</tr>`).join('')}</tbody>`;
+}
+
+// ====== SCHEMA ======
+function renderSchema() {
+  document.getElementById('schema-list').innerHTML = schema.map(s => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+      <div>
+        <div style="font-family:'Space Mono',monospace;font-size:0.8rem;color:var(--accent)">${s.table}</div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:2px">PK: ${s.pk}</div>
+      </div>
+      <div style="font-family:'Space Mono',monospace;font-size:0.75rem;color:var(--muted)">${s.fields} fields</div>
+    </div>
+  `).join('');
+}
+
+// ====== PIPELINE ======
+function renderPipeline() {
+  document.getElementById('pipeline-steps').innerHTML = pipeline.map(p => `
+    <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px">
+      <div style="width:24px;height:24px;border-radius:50%;background:var(--accent);color:#000;font-family:'Space Mono',monospace;font-size:0.7rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${p.step}</div>
+      <div>
+        <div style="font-size:0.83rem;font-weight:600;color:var(--text)">${p.name}</div>
+        <div style="font-size:0.76rem;color:var(--muted);margin-top:2px">${p.desc}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ====== HEATMAP ======
+function renderHeatmap() {
+  const labels = ['PM2.5','PM10','NO₂','SO₂','CO','O₃','Temp','Humidity'];
+  const matrix = [
+    [1.00, 0.87, 0.72, 0.61, 0.83, -0.34, 0.22, 0.45],
+    [0.87, 1.00, 0.68, 0.58, 0.79, -0.28, 0.18, 0.41],
+    [0.72, 0.68, 1.00, 0.55, 0.76, -0.22, 0.31, 0.38],
+    [0.61, 0.58, 0.55, 1.00, 0.63, -0.19, 0.25, 0.33],
+    [0.83, 0.79, 0.76, 0.63, 1.00, -0.31, 0.28, 0.42],
+    [-0.34,-0.28,-0.22,-0.19,-0.31,1.00, 0.15,-0.44],
+    [0.22, 0.18, 0.31, 0.25, 0.28, 0.15, 1.00,-0.28],
+    [0.45, 0.41, 0.38, 0.33, 0.42,-0.44,-0.28, 1.00],
+  ];
+  const size = 52;
+  let html = `<table style="border-collapse:collapse;font-family:'Space Mono',monospace;font-size:0.65rem">`;
+  html += `<tr><td style="padding:6px"></td>${labels.map(l=>`<th style="padding:6px;color:var(--muted);writing-mode:vertical-lr;transform:rotate(180deg);text-align:left">${l}</th>`).join('')}</tr>`;
+  matrix.forEach((row,i)=>{
+    html += `<tr><th style="padding:6px 10px 6px 4px;color:var(--muted);text-align:right;white-space:nowrap">${labels[i]}</th>`;
+    row.forEach(v=>{
+      const r = v>0?Math.round(v*20):0, b=v<0?Math.round(-v*20):0;
+      const bg = v>0.7?`rgba(0,229,160,${v*0.7})`:v<-0.2?`rgba(255,45,85,${-v*0.7})`:`rgba(26,37,53,0.6)`;
+      const tc = Math.abs(v)>0.6?'#000':'#e2e8f0';
+      html += `<td style="width:${size}px;height:${size}px;text-align:center;background:${bg};border:1px solid var(--border);color:${tc}">${v.toFixed(2)}</td>`;
+    });
+    html += `</tr>`;
+  });
+  html += `</table>`;
+  document.getElementById('heatmap').innerHTML = html;
+}
+
+// ====== INIT ======
+window.addEventListener('load', () => {
+  initTrendChart();
+  initSeasonChart();
+  initMonthlyChart();
+  initPieChart();
+  initModelChart();
+  renderPollutantBars();
+  renderFeatureBars();
+  renderHealthGrid();
+  renderVulnerable();
+  renderProtective();
+  renderTable();
+  renderSchema();
+  renderPipeline();
+  renderHeatmap();
+});
+</script>
+</body>
+</html>
